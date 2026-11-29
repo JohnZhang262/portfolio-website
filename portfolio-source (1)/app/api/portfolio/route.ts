@@ -1,0 +1,5 @@
+import {getDb} from '../../../db';
+import {portfolio} from '../../../db/schema';
+import {initial} from '../../../lib/holdings';
+export async function GET(){try{const rows=await getDb().select().from(portfolio);return Response.json(rows.length?JSON.parse(rows[0].data):initial)}catch{return Response.json({error:'云端持仓暂不可用'},{status:503})}}
+export async function PUT(req:Request){try{const data=await req.json();if(!Array.isArray(data)||data.length>200||data.some(x=>!x.name||! /^(hk\d{5}|s[hz]\d{6}|us[A-Z.]{1,12})$/.test(x.symbol)||!['CNY','USD','HKD'].includes(x.currency)||!['A股','港股','美股','B股'].includes(x.market)||!Number.isFinite(x.quantity)||x.quantity<0||!Number.isFinite(x.price)||x.price<=0)||new Set(data.map(x=>x.symbol)).size!==data.length)return Response.json({error:'请检查代码、数量、币种与价格；代码不能重复'},{status:400});await getDb().insert(portfolio).values({id:'main',data:JSON.stringify(data)}).onConflictDoUpdate({target:portfolio.id,set:{data:JSON.stringify(data)}});return Response.json({ok:true})}catch{return Response.json({error:'保存失败，请稍后重试'},{status:500})}}
